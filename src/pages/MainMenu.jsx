@@ -39,6 +39,8 @@ export default function MainMenu() {
     const [aiModels, setAiModels] = useState([]);
     const [selectedAiModel, setSelectedAiModel] = useState('best_model');
     const [selectedAiEngine, setSelectedAiEngine] = useState('rl');
+    const [aiStartError, setAiStartError] = useState('');
+    const [isStartingAi, setIsStartingAi] = useState(false);
     const [botWhiteEngine, setBotWhiteEngine] = useState('rl');
     const [botBlackEngine, setBotBlackEngine] = useState('expert');
     const [botWhiteModel, setBotWhiteModel] = useState('best_model');
@@ -155,6 +157,8 @@ export default function MainMenu() {
                 setAiModels(modelList);
                 const defaultKey = data.default || (modelList[0]?.key || 'best_model');
                 setSelectedAiModel(defaultKey);
+                setBotWhiteModel(defaultKey);
+                setBotBlackModel(defaultKey);
             } catch (e) {
                 console.error('Failed to load AI checkpoints in MainMenu', e);
             }
@@ -291,25 +295,42 @@ export default function MainMenu() {
 
     const handleStartAiGame = async () => {
         const playerColor = aiMode === 'human-white' ? 'WHITE' : 'BLACK';
+        setIsStartingAi(true);
+        setAiStartError('');
         try {
-            await AiGameService.startGame(selectedAiModel, aiDifficulty, playerColor, selectedAiEngine);
+            const started = await AiGameService.startGame(
+                selectedAiEngine === 'expert' ? null : selectedAiModel,
+                aiDifficulty,
+                playerColor,
+                selectedAiEngine
+            );
+            if (started.engine !== selectedAiEngine) {
+                throw new Error(`Server trả về engine '${started.engine || 'không xác định'}', cần '${selectedAiEngine}'.`);
+            }
             setIsAiLobbyOpen(false);
             navigate('/play-ai');
         } catch (e) {
-            alert('Không thể bắt đầu trận đấu với AI. Hãy chắc chắn rằng máy chủ AI đang chạy.');
+            setAiStartError(e.response?.data?.message || e.response?.data?.detail || e.message || 'Không thể khởi tạo engine đã chọn.');
+        } finally {
+            setIsStartingAi(false);
         }
     };
 
-    const handleStartBotBattle = () => {
-        setIsAiLobbyOpen(false);
-        navigate('/play-ai', {
-            state: {
-                botBattle: {
-                    white: { engine: botWhiteEngine, model: botWhiteModel, difficulty: aiDifficulty },
-                    black: { engine: botBlackEngine, model: botBlackModel, difficulty: aiDifficulty }
-                }
-            }
-        });
+    const handleStartBotBattle = async () => {
+        setIsStartingAi(true);
+        setAiStartError('');
+        const white = { engine: botWhiteEngine, model: botWhiteEngine === 'expert' ? null : botWhiteModel, difficulty: aiDifficulty };
+        const black = { engine: botBlackEngine, model: botBlackEngine === 'expert' ? null : botBlackModel, difficulty: aiDifficulty };
+        try {
+            await AiGameService.validateEngine(white.engine, white.model);
+            await AiGameService.validateEngine(black.engine, black.model);
+            setIsAiLobbyOpen(false);
+            navigate('/play-ai', { state: { botBattle: { white, black } } });
+        } catch (e) {
+            setAiStartError(e.response?.data?.message || e.response?.data?.detail || e.message || 'Không thể khởi tạo hai engine đã chọn.');
+        } finally {
+            setIsStartingAi(false);
+        }
     };
 
     const handleCreateRoom = () => {
@@ -696,7 +717,7 @@ export default function MainMenu() {
                                 </div>
 
                                 {/* AI Model Checkpoint */}
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                {selectedAiEngine !== 'expert' && <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                     <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>Mô hình nơ-ron AI</span>
                                     <select
                                         value={selectedAiModel}
@@ -711,7 +732,7 @@ export default function MainMenu() {
                                             </option>
                                         ))}
                                     </select>
-                                </div>
+                                </div>}
 
                                 {/* AI Difficulty */}
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -738,10 +759,11 @@ export default function MainMenu() {
 
                                 <button
                                     onClick={handleStartAiGame}
+                                    disabled={isStartingAi}
                                     className="lobby-primary-btn"
                                     style={{ padding: '15px', marginTop: '15px', fontSize: '1rem', width: '100%', fontWeight: 'bold', letterSpacing: '0.5px', background: 'linear-gradient(135deg, var(--accent-blue), #3b82f6)' }}
                                 >
-                                    Bắt đầu trận đấu 🏁
+                                    {isStartingAi ? 'Đang kiểm tra engine...' : 'Bắt đầu trận đấu 🏁'}
                                 </button>
                                 </> : <>
                                     {[{ color: 'Trắng', engine: botWhiteEngine, setEngine: setBotWhiteEngine, model: botWhiteModel, setModel: setBotWhiteModel }, { color: 'Đen', engine: botBlackEngine, setEngine: setBotBlackEngine, model: botBlackModel, setModel: setBotBlackModel }].map(bot => (
@@ -750,10 +772,12 @@ export default function MainMenu() {
                                             <select aria-label={`Engine quân ${bot.color}`} value={bot.engine} onChange={e => bot.setEngine(e.target.value)} className="custom-input" style={{ minWidth: 0, padding: '10px', background: 'rgba(0,0,0,0.4)', color: 'white', border: '1px solid var(--glass-border)' }}>
                                                 <option value="rl">RL</option><option value="expert">Expert</option><option value="hybrid">Hybrid</option>
                                             </select>
-                                            <select aria-label={`Checkpoint quân ${bot.color}`} value={bot.model} onChange={e => bot.setModel(e.target.value)} className="custom-input" style={{ minWidth: 0, padding: '10px', background: 'rgba(0,0,0,0.4)', color: 'white', border: '1px solid var(--glass-border)' }}>
-                                                <option value="best_model">Best model</option>
-                                                {aiModels.map(model => <option key={`${bot.color}-${model.key}`} value={model.key}>{model.key}</option>)}
-                                            </select>
+                                            {bot.engine === 'expert' ? <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>Không dùng checkpoint</span> : (
+                                                <select aria-label={`Checkpoint quân ${bot.color}`} value={bot.model} onChange={e => bot.setModel(e.target.value)} className="custom-input" style={{ minWidth: 0, padding: '10px', background: 'rgba(0,0,0,0.4)', color: 'white', border: '1px solid var(--glass-border)' }}>
+                                                    <option value="best_model">Best model</option>
+                                                    {aiModels.map(model => <option key={`${bot.color}-${model.key}`} value={model.key}>{model.key}</option>)}
+                                                </select>
+                                            )}
                                         </div>
                                     ))}
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -762,8 +786,10 @@ export default function MainMenu() {
                                             <option value={1}>Thấp</option><option value={2}>Vừa</option><option value={3}>Cao</option><option value={4}>Tối đa</option>
                                         </select>
                                     </div>
-                                    <button type="button" onClick={handleStartBotBattle} className="lobby-primary-btn" style={{ padding: '15px', width: '100%', fontWeight: 'bold' }}>Mở bàn đấu máy</button>
+                                    <button type="button" disabled={isStartingAi} onClick={handleStartBotBattle} className="lobby-primary-btn" style={{ padding: '15px', width: '100%', fontWeight: 'bold' }}>{isStartingAi ? 'Đang kiểm tra engine...' : 'Mở bàn đấu máy'}</button>
                                 </>}
+
+                                {aiStartError && <div role="alert" style={{ color: '#fecaca', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: '6px', padding: '10px', fontSize: '0.85rem' }}>{aiStartError}</div>}
 
                                 <button onClick={() => setIsAiLobbyOpen(false)} className="lobby-back-btn" style={{ marginTop: '10px' }}>
                                     ← Quay lại Menu chính

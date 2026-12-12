@@ -31,6 +31,9 @@ function AIPlay() {
   const gameIdRef = useRef(null);
   const selectedSquareRef = useRef(null);
   const botBusyRef = useRef(false);
+  const showCheckpoint = botBattle
+    ? botBattle.white.engine !== 'expert' || botBattle.black.engine !== 'expert'
+    : selectedEngine !== 'expert';
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -152,7 +155,7 @@ function AIPlay() {
               updateGameStatus(state);
           } catch (e) {
               console.error(e);
-              setStatus(e.response?.data?.message || 'Nước đi bị từ chối hoặc máy chủ AI đang ngoại tuyến.');
+              setStatus(e.response?.data?.message || e.response?.data?.detail || e.message || 'Yêu cầu AI thất bại.');
               isWait.current = false;
               
               gameRef.current.undo();
@@ -236,7 +239,7 @@ function AIPlay() {
           updateGameStatus(state);
       } catch (e) {
           console.error(e);
-          setStatus(e.response?.data?.message || 'Nước đi bị từ chối hoặc máy chủ AI đang ngoại tuyến.');
+          setStatus(e.response?.data?.message || e.response?.data?.detail || e.message || 'Yêu cầu AI thất bại.');
           isWait.current = false;
           
           // Roll back local move on failure
@@ -317,7 +320,7 @@ function AIPlay() {
         console.error('Bot move failed', error);
         setBotPaused(true);
         setBotStepRequested(false);
-        setStatus(error.response?.data?.message || 'Không lấy được nước đi từ AI API. Đã tạm dừng ván đấu.');
+        setStatus(error.response?.data?.message || error.response?.data?.detail || error.message || 'Không lấy được nước đi từ AI API.');
       } finally {
         botBusyRef.current = false;
       }
@@ -493,7 +496,11 @@ function AIPlay() {
               </span>
             </div>
             <div style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', padding: '5px 12px', borderRadius: '6px', fontSize: '0.85rem', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
-              {botBattle ? botBattle.white.model : (selectedModel === 'best_model' ? 'Mô hình tốt nhất' : selectedModel)}
+              {botBattle
+                ? (botBattle.white.model || 'Hệ luật chuyên gia')
+                : selectedEngine === 'expert'
+                  ? 'Hệ luật chuyên gia'
+                  : (selectedModel === 'best_model' ? 'Mô hình tốt nhất' : selectedModel)}
             </div>
           </div>
 
@@ -508,7 +515,7 @@ function AIPlay() {
               </span>
             </div>
             <div style={{ background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', padding: '5px 12px', borderRadius: '6px', fontSize: '0.85rem', color: '#4ade80', fontWeight: 'bold' }}>
-              {botBattle ? botBattle.black.model : 'Bạn'}
+              {botBattle ? (botBattle.black.model || 'Hệ luật chuyên gia') : 'Bạn'}
             </div>
           </div>
         </div>
@@ -521,9 +528,17 @@ function AIPlay() {
           <h2 style={{ fontSize: '1.2rem', marginBottom: '15px', color: 'var(--text-primary)' }}>📊 Chi tiết trận đấu</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
             <div className="stat-box" style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-              <span style={{ color: 'var(--text-muted)' }}>{botBattle ? 'Trận đấu' : 'Engine / mô hình'}</span>
-              <strong>{botBattle ? `${botBattle.white.engine} vs ${botBattle.black.engine}` : `${selectedEngine} / ${selectedModel}`}</strong>
+              <span style={{ color: 'var(--text-muted)' }}>Engine</span>
+              <strong>{botBattle ? `${botBattle.white.engine.toUpperCase()} vs ${botBattle.black.engine.toUpperCase()}` : selectedEngine.toUpperCase()}</strong>
             </div>
+            {showCheckpoint && (
+              <div className="stat-box" style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Checkpoint</span>
+                <strong style={{ textAlign: 'right' }}>{botBattle
+                  ? `Trắng: ${botBattle.white.model || 'không dùng'} • Đen: ${botBattle.black.model || 'không dùng'}`
+                  : selectedModel}</strong>
+              </div>
+            )}
             <div className="stat-box" style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
               <span style={{ color: 'var(--text-muted)' }}>Độ khó</span>
               <strong>{botBattle ? `Trắng ${botBattle.white.difficulty} • Đen ${botBattle.black.difficulty}` : (difficulty === 1 ? 'Dễ' : difficulty === 2 ? 'Trung bình' : difficulty === 3 ? 'Khó' : 'Chuyên gia')}</strong>

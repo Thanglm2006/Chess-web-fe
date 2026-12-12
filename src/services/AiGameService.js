@@ -14,6 +14,11 @@ export const AiGameService = {
         return response.data;
     },
 
+    validateEngine: async (engine, aiModel = null) => {
+        const response = await api.post('/api/ai/validate', { engine, aiModel });
+        return response.data;
+    },
+
     /**
      * Start a new game against Chess AI.
      * @param {string} aiModel - The identifier of the chosen model key (e.g. 'best_model').
@@ -22,7 +27,7 @@ export const AiGameService = {
      */
     startGame: async (aiModel, difficulty, playerColor, engine = 'rl') => {
         const response = await api.post('/api/ai/start', {
-            aiModel,
+            aiModel: engine === 'expert' ? null : aiModel,
             engine,
             difficulty,
             playerColor
@@ -33,7 +38,7 @@ export const AiGameService = {
     requestBotMove: async (fen, bot) => {
         const response = await api.post('/api/ai/bot-move', {
             fen,
-            aiModel: bot.model,
+            aiModel: bot.engine === 'expert' ? null : bot.model,
             engine: bot.engine,
             difficulty: bot.difficulty
         });
