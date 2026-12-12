@@ -5,6 +5,7 @@ import { UserService } from '../services/UserService';
 import { socketClient } from '../services/SocketService';
 import ThemeCustomizer from './ThemeCustomizer';
 import friendsIcon from '../assets/friends.svg';
+import './Sidebar.css';
 
 export default function Sidebar({ username }) {
     const navigate = useNavigate();
