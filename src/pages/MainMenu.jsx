@@ -38,6 +38,12 @@ export default function MainMenu() {
     const [aiDifficulty, setAiDifficulty] = useState(3); // 1 = Easy, 2 = Medium, 3 = Hard, 4 = Expert
     const [aiModels, setAiModels] = useState([]);
     const [selectedAiModel, setSelectedAiModel] = useState('best_model');
+    const [selectedAiEngine, setSelectedAiEngine] = useState('rl');
+    const [botWhiteEngine, setBotWhiteEngine] = useState('rl');
+    const [botBlackEngine, setBotBlackEngine] = useState('expert');
+    const [botWhiteModel, setBotWhiteModel] = useState('best_model');
+    const [botBlackModel, setBotBlackModel] = useState('best_model');
+    const [aiLobbyMode, setAiLobbyMode] = useState('human');
     const [inviteReceived, setInviteReceived] = useState(null);
 
     // Online Play Lobby Modal States
@@ -286,12 +292,24 @@ export default function MainMenu() {
     const handleStartAiGame = async () => {
         const playerColor = aiMode === 'human-white' ? 'WHITE' : 'BLACK';
         try {
-            await AiGameService.startGame(selectedAiModel, aiDifficulty, playerColor);
+            await AiGameService.startGame(selectedAiModel, aiDifficulty, playerColor, selectedAiEngine);
             setIsAiLobbyOpen(false);
             navigate('/play-ai');
         } catch (e) {
             alert('Không thể bắt đầu trận đấu với AI. Hãy chắc chắn rằng máy chủ AI đang chạy.');
         }
+    };
+
+    const handleStartBotBattle = () => {
+        setIsAiLobbyOpen(false);
+        navigate('/play-ai', {
+            state: {
+                botBattle: {
+                    white: { engine: botWhiteEngine, model: botWhiteModel, difficulty: aiDifficulty },
+                    black: { engine: botBlackEngine, model: botBlackModel, difficulty: aiDifficulty }
+                }
+            }
+        });
     };
 
     const handleCreateRoom = () => {
@@ -630,16 +648,21 @@ export default function MainMenu() {
             {/* AI Lobby Modal Overlay */}
             {isAiLobbyOpen && (
                 <div className="lobby-modal-overlay">
-                    <div className="lobby-modal-card" style={{ maxWidth: '520px' }}>
+                    <div className="lobby-modal-card" style={{ maxWidth: '560px' }}>
                         <div className="lobby-modal-content" style={{ padding: '30px 20px' }}>
                             <div className="lobby-modal-header" style={{ textAlign: 'center', marginBottom: '25px' }}>
                                 <h2 style={{ fontSize: '1.8rem', color: 'white', fontWeight: 'bold' }}>🤖 Chơi với máy AI</h2>
                                 <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginTop: '5px' }}>
-                                    Thách đấu hệ thống mạng nơ-ron nhân tạo AlphaOne
+                                    Chọn engine RL, Expert hoặc Hybrid.
                                 </p>
                             </div>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', textAlign: 'left' }}>
+                                <div style={{ display: 'flex', gap: '10px' }}>
+                                    <button type="button" onClick={() => setAiLobbyMode('human')} className={aiLobbyMode === 'human' ? 'lobby-primary-btn' : 'lobby-secondary-btn'} style={{ flex: 1, padding: '11px' }}>Người đấu máy</button>
+                                    <button type="button" onClick={() => setAiLobbyMode('bots')} className={aiLobbyMode === 'bots' ? 'lobby-primary-btn' : 'lobby-secondary-btn'} style={{ flex: 1, padding: '11px' }}>Máy đấu máy</button>
+                                </div>
+                                {aiLobbyMode === 'human' ? <>
                                 {/* Side Selection */}
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                     <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>Chọn quân cờ</span>
@@ -661,6 +684,15 @@ export default function MainMenu() {
                                             ⚫ Đen đi sau
                                         </button>
                                     </div>
+                                </div>
+
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>Engine</span>
+                                    <select value={selectedAiEngine} onChange={e => setSelectedAiEngine(e.target.value)} className="custom-input" style={{ width: '100%', padding: '12px', background: 'rgba(0,0,0,0.4)', color: 'white', border: '1px solid var(--glass-border)' }}>
+                                        <option value="rl">RL (checkpoint)</option>
+                                        <option value="expert">Expert (luật mờ)</option>
+                                        <option value="hybrid">Hybrid (RL + Expert)</option>
+                                    </select>
                                 </div>
 
                                 {/* AI Model Checkpoint */}
@@ -711,6 +743,27 @@ export default function MainMenu() {
                                 >
                                     Bắt đầu trận đấu 🏁
                                 </button>
+                                </> : <>
+                                    {[{ color: 'Trắng', engine: botWhiteEngine, setEngine: setBotWhiteEngine, model: botWhiteModel, setModel: setBotWhiteModel }, { color: 'Đen', engine: botBlackEngine, setEngine: setBotBlackEngine, model: botBlackModel, setModel: setBotBlackModel }].map(bot => (
+                                        <div key={bot.color} style={{ display: 'grid', gridTemplateColumns: 'minmax(90px, 1fr) 2fr 2fr', alignItems: 'center', gap: '8px' }}>
+                                            <strong>{bot.color}</strong>
+                                            <select aria-label={`Engine quân ${bot.color}`} value={bot.engine} onChange={e => bot.setEngine(e.target.value)} className="custom-input" style={{ minWidth: 0, padding: '10px', background: 'rgba(0,0,0,0.4)', color: 'white', border: '1px solid var(--glass-border)' }}>
+                                                <option value="rl">RL</option><option value="expert">Expert</option><option value="hybrid">Hybrid</option>
+                                            </select>
+                                            <select aria-label={`Checkpoint quân ${bot.color}`} value={bot.model} onChange={e => bot.setModel(e.target.value)} className="custom-input" style={{ minWidth: 0, padding: '10px', background: 'rgba(0,0,0,0.4)', color: 'white', border: '1px solid var(--glass-border)' }}>
+                                                <option value="best_model">Best model</option>
+                                                {aiModels.map(model => <option key={`${bot.color}-${model.key}`} value={model.key}>{model.key}</option>)}
+                                            </select>
+                                        </div>
+                                    ))}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>Độ khó tìm kiếm</span>
+                                        <select value={aiDifficulty} onChange={e => setAiDifficulty(Number(e.target.value))} className="custom-input" style={{ padding: '12px', background: 'rgba(0,0,0,0.4)', color: 'white', border: '1px solid var(--glass-border)' }}>
+                                            <option value={1}>Thấp</option><option value={2}>Vừa</option><option value={3}>Cao</option><option value={4}>Tối đa</option>
+                                        </select>
+                                    </div>
+                                    <button type="button" onClick={handleStartBotBattle} className="lobby-primary-btn" style={{ padding: '15px', width: '100%', fontWeight: 'bold' }}>Mở bàn đấu máy</button>
+                                </>}
 
                                 <button onClick={() => setIsAiLobbyOpen(false)} className="lobby-back-btn" style={{ marginTop: '10px' }}>
                                     ← Quay lại Menu chính

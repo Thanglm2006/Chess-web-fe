@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AiGameService } from '../services/AiGameService';
 import { AuthService } from '../services/AuthService';
 import Sidebar from '../components/Sidebar';
@@ -7,6 +7,8 @@ import '../index.css';
 
 function AIPlay() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const botBattle = location.state?.botBattle || null;
   const [username, setUsername] = useState('Người dùng');
   const [mode, setMode] = useState('human-white'); // 'human-white' or 'human-black'
   const [status, setStatus] = useState('Chọn cài đặt của bạn và nhấp vào Bắt đầu trận đấu');
@@ -15,8 +17,12 @@ function AIPlay() {
   
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState('best_model');
+  const [selectedEngine, setSelectedEngine] = useState('rl');
   const [gameHistory, setGameHistory] = useState([]);
   const [isGameOver, setIsGameOver] = useState(false);
+  const [botPaused, setBotPaused] = useState(true);
+  const [botStepRequested, setBotStepRequested] = useState(false);
+  const [boardReady, setBoardReady] = useState(false);
   
   const isWait = useRef(false);
   const gameRef = useRef(null);
@@ -24,6 +30,7 @@ function AIPlay() {
   const modeRef = useRef('human-white');
   const gameIdRef = useRef(null);
   const selectedSquareRef = useRef(null);
+  const botBusyRef = useRef(false);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -54,12 +61,12 @@ function AIPlay() {
   // Load models and check for active game on mount
   useEffect(() => {
     loadModels();
-    resumeActiveGame();
+    if (!botBattle) resumeActiveGame();
   }, []);
 
   // Initialize board and game logic only when gameId is active
   useEffect(() => {
-    if (!gameId) return;
+    if (!gameId && !botBattle) return;
 
     if (!window.Chess || !window.Chessboard) {
       setStatus('Đang chờ các mã script của bàn cờ tải...');
@@ -68,6 +75,12 @@ function AIPlay() {
 
     if (!gameRef.current) {
       gameRef.current = new window.Chess();
+    }
+    if (botBattle) {
+      gameRef.current.reset();
+      setGameHistory([]);
+      setIsGameOver(false);
+      setBotPaused(false);
     }
 
     const clearHighlights = () => {
@@ -80,6 +93,7 @@ function AIPlay() {
     };
 
     const handleBoardClick = async (event) => {
+      if (botBattle) return;
       if (isGameOver || isWait.current) return;
       if (!gameRef.current || !boardRef.current) return;
 
@@ -153,6 +167,7 @@ function AIPlay() {
     };
 
     const onDragStart = (source, piece, position, orientation) => {
+      if (botBattle) return false;
       if (isWait.current) return false;
       if (gameRef.current.game_over()) return false;
       if (!gameIdRef.current) return false; // Game must be started on backend
@@ -187,6 +202,7 @@ function AIPlay() {
     };
 
     const onDrop = async (source, target) => {
+      if (botBattle) return 'snapback';
       let move = gameRef.current.move({
           from: source,
           to: target,
@@ -260,6 +276,7 @@ function AIPlay() {
       if (document.getElementById('board')) {
         clearInterval(checkBoardExist);
         boardRef.current = window.Chessboard('board', config);
+        setBoardReady(true);
 
         // Bind custom board click event listener
         const boardEl = document.getElementById('board');
@@ -277,7 +294,36 @@ function AIPlay() {
         boardEl.removeEventListener('click', handleBoardClick);
       }
     };
-  }, [gameId]);
+  }, [gameId, botBattle]);
+
+  useEffect(() => {
+    if (!botBattle || !boardReady || (botPaused && !botStepRequested) || isGameOver || botBusyRef.current) return undefined;
+    const timer = setTimeout(async () => {
+      if (!gameRef.current || botBusyRef.current) return;
+      botBusyRef.current = true;
+      const side = gameRef.current.turn() === 'w' ? 'white' : 'black';
+      const bot = botBattle[side];
+      setStatus(`${side === 'white' ? 'Trắng' : 'Đen'} (${bot.engine}) đang tính...`);
+      try {
+        const result = await AiGameService.requestBotMove(gameRef.current.fen(), bot);
+        gameRef.current.load(result.fen);
+        if (boardRef.current) boardRef.current.position(result.fen);
+        if (result.ai_move_san) setGameHistory(previous => [...previous, result.ai_move_san]);
+        const ended = result.is_game_over || result.isGameOver;
+        setIsGameOver(Boolean(ended));
+        setBotStepRequested(false);
+        setStatus(ended ? `Ván đấu kết thúc: ${result.result || 'hòa'} (${result.termination || 'hoàn thành'})` : `${side === 'white' ? 'Trắng' : 'Đen'} đi ${result.ai_move_san}`);
+      } catch (error) {
+        console.error('Bot move failed', error);
+        setBotPaused(true);
+        setBotStepRequested(false);
+        setStatus(error.response?.data?.message || 'Không lấy được nước đi từ AI API. Đã tạm dừng ván đấu.');
+      } finally {
+        botBusyRef.current = false;
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [botBattle, boardReady, botPaused, botStepRequested, gameHistory.length, isGameOver]);
 
   const loadModels = async () => {
     try {
@@ -305,6 +351,7 @@ function AIPlay() {
         setMode(playerCol === 'WHITE' ? 'human-white' : 'human-black');
         setDifficulty(active.difficulty);
         setSelectedModel(active.aiModel);
+        setSelectedEngine(active.engine || 'rl');
         setGameHistory(active.history || []);
         setIsGameOver(active.isGameOver || active.is_game_over || false);
         setGameId(active.gameId);
@@ -365,7 +412,7 @@ function AIPlay() {
     const playerColor = mode === 'human-white' ? 'WHITE' : 'BLACK';
 
     try {
-      const state = await AiGameService.startGame(selectedModel, difficulty, playerColor);
+      const state = await AiGameService.startGame(selectedModel, difficulty, playerColor, selectedEngine);
       
       if (!gameRef.current) {
         gameRef.current = new window.Chess();
@@ -412,7 +459,7 @@ function AIPlay() {
     }
   };
 
-  if (!gameId) {
+  if (!gameId && !botBattle) {
     return (
       <div className="main-menu-wrapper">
         <Sidebar username={username} />
@@ -442,11 +489,11 @@ function AIPlay() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div className="avatar-small" style={{ width: '32px', height: '32px', fontSize: '0.9rem' }}><span className="icon">🤖</span></div>
               <span style={{ fontWeight: 'bold', fontSize: '1rem', color: 'var(--accent-blue)' }}>
-                Máy AI (Độ khó: {difficulty === 1 ? 'Dễ' : difficulty === 2 ? 'Trung bình' : difficulty === 3 ? 'Khó' : 'Chuyên gia'})
+                {botBattle ? `Trắng • ${botBattle.white.engine.toUpperCase()}` : `Máy AI • ${selectedEngine.toUpperCase()}`}
               </span>
             </div>
             <div style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', padding: '5px 12px', borderRadius: '6px', fontSize: '0.85rem', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
-              {selectedModel === 'best_model' ? 'Mô hình tốt nhất' : selectedModel}
+              {botBattle ? botBattle.white.model : (selectedModel === 'best_model' ? 'Mô hình tốt nhất' : selectedModel)}
             </div>
           </div>
 
@@ -457,11 +504,11 @@ function AIPlay() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div className="avatar-small" style={{ width: '32px', height: '32px', fontSize: '0.9rem' }}><span className="icon">👤</span></div>
               <span style={{ fontWeight: 'bold', fontSize: '1rem', color: 'var(--text-primary)', textTransform: 'capitalize' }}>
-                {username} <span className="flag">🇻🇳</span>
+                {botBattle ? `Đen • ${botBattle.black.engine.toUpperCase()}` : <>{username} <span className="flag">🇻🇳</span></>}
               </span>
             </div>
             <div style={{ background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', padding: '5px 12px', borderRadius: '6px', fontSize: '0.85rem', color: '#4ade80', fontWeight: 'bold' }}>
-              Bạn
+              {botBattle ? botBattle.black.model : 'Bạn'}
             </div>
           </div>
         </div>
@@ -474,21 +521,27 @@ function AIPlay() {
           <h2 style={{ fontSize: '1.2rem', marginBottom: '15px', color: 'var(--text-primary)' }}>📊 Chi tiết trận đấu</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
             <div className="stat-box" style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Mô hình AI</span>
-              <strong>{selectedModel === 'best_model' ? 'Mặc định' : selectedModel}</strong>
+              <span style={{ color: 'var(--text-muted)' }}>{botBattle ? 'Trận đấu' : 'Engine / mô hình'}</span>
+              <strong>{botBattle ? `${botBattle.white.engine} vs ${botBattle.black.engine}` : `${selectedEngine} / ${selectedModel}`}</strong>
             </div>
             <div className="stat-box" style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
               <span style={{ color: 'var(--text-muted)' }}>Độ khó</span>
-              <strong>{difficulty === 1 ? 'Dễ' : difficulty === 2 ? 'Trung bình' : difficulty === 3 ? 'Khó' : 'Chuyên gia'}</strong>
+              <strong>{botBattle ? `Trắng ${botBattle.white.difficulty} • Đen ${botBattle.black.difficulty}` : (difficulty === 1 ? 'Dễ' : difficulty === 2 ? 'Trung bình' : difficulty === 3 ? 'Khó' : 'Chuyên gia')}</strong>
             </div>
             <div className="stat-box" style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0' }}>
               <span style={{ color: 'var(--text-muted)' }}>Trạng thái</span>
               <strong style={{ color: isGameOver ? '#f87171' : isWait.current ? '#fbbf24' : '#4ade80' }}>
-                {isGameOver ? "ĐÃ KẾT THÚC" : isWait.current ? "AI ĐANG NGHĨ..." : "LƯỢT CỦA BẠN"}
+                {isGameOver ? "ĐÃ KẾT THÚC" : botBattle ? (botPaused ? "ĐÃ TẠM DỪNG" : "ĐANG ĐẤU") : isWait.current ? "AI ĐANG NGHĨ..." : "LƯỢT CỦA BẠN"}
               </strong>
             </div>
 
-            {isGameOver ? (
+            {botBattle ? (
+              <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                <button disabled={isGameOver} onClick={() => setBotPaused(value => !value)} className="primary-btn" style={{ flex: 1, padding: '12px' }}>{botPaused ? 'Tiếp tục' : 'Tạm dừng'}</button>
+                <button disabled={isGameOver || !botPaused} onClick={() => setBotStepRequested(true)} className="secondary-btn" style={{ flex: 1, padding: '12px' }}>Nước kế</button>
+                <button onClick={() => navigate('/menu')} className="secondary-btn" style={{ flex: 1, padding: '12px' }}>Thoát</button>
+              </div>
+            ) : isGameOver ? (
               <button onClick={() => navigate('/menu')} className="primary-btn" style={{ padding: '12px', fontSize: '0.85rem', marginTop: '10px', width: '100%', fontWeight: 'bold' }}>
                 Quay lại Menu chính ↩️
               </button>

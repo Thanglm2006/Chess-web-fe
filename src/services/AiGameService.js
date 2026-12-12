@@ -9,17 +9,33 @@ export const AiGameService = {
         return response.data;
     },
 
+    getEngines: async () => {
+        const response = await api.get('/api/ai/engines');
+        return response.data;
+    },
+
     /**
      * Start a new game against Chess AI.
      * @param {string} aiModel - The identifier of the chosen model key (e.g. 'best_model').
      * @param {number} difficulty - Difficulty from 1 to 4.
      * @param {string} playerColor - 'WHITE' or 'BLACK'.
      */
-    startGame: async (aiModel, difficulty, playerColor) => {
+    startGame: async (aiModel, difficulty, playerColor, engine = 'rl') => {
         const response = await api.post('/api/ai/start', {
             aiModel,
+            engine,
             difficulty,
             playerColor
+        });
+        return response.data;
+    },
+
+    requestBotMove: async (fen, bot) => {
+        const response = await api.post('/api/ai/bot-move', {
+            fen,
+            aiModel: bot.model,
+            engine: bot.engine,
+            difficulty: bot.difficulty
         });
         return response.data;
     },
