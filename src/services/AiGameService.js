@@ -30,16 +30,6 @@ export const AiGameService = {
         return response.data;
     },
 
-    requestBotMove: async (fen, bot) => {
-        const response = await api.post('/api/ai/bot-move', {
-            fen,
-            aiModel: bot.engine === 'expert' ? null : bot.model,
-            engine: bot.engine,
-            difficulty: bot.difficulty
-        });
-        return response.data;
-    },
-
     /**
      * Submit player move and receive AI response.
      * @param {string} gameId - Unique ID of the game.

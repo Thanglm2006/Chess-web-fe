@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AiGameService } from '../services/AiGameService';
+import api from '../services/api';
 import { AuthService } from '../services/AuthService';
 import Sidebar from '../components/Sidebar';
 import '../index.css';
@@ -308,7 +309,13 @@ function AIPlay() {
       const bot = botBattle[side];
       setStatus(`${side === 'white' ? 'Trắng' : 'Đen'} (${bot.engine}) đang tính...`);
       try {
-        const result = await AiGameService.requestBotMove(gameRef.current.fen(), bot);
+        const response = await api.post('/api/ai/bot-move', {
+          fen: gameRef.current.fen(),
+          aiModel: bot.engine === 'expert' ? null : bot.model,
+          engine: bot.engine,
+          difficulty: bot.difficulty
+        });
+        const result = response.data;
         gameRef.current.load(result.fen);
         if (boardRef.current) boardRef.current.position(result.fen);
         if (result.ai_move_san) setGameHistory(previous => [...previous, result.ai_move_san]);

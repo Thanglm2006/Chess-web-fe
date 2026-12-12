@@ -298,12 +298,13 @@ export default function MainMenu() {
         setIsStartingAi(true);
         setAiStartError('');
         try {
-            const started = await AiGameService.startGame(
-                selectedAiEngine === 'expert' ? null : selectedAiModel,
-                aiDifficulty,
-                playerColor,
-                selectedAiEngine
-            );
+            const startResponse = await api.post('/api/ai/start', {
+                aiModel: selectedAiEngine === 'expert' ? null : selectedAiModel,
+                engine: selectedAiEngine,
+                difficulty: aiDifficulty,
+                playerColor
+            });
+            const started = startResponse.data;
             if (started.engine !== selectedAiEngine) {
                 throw new Error(`Server trả về engine '${started.engine || 'không xác định'}', cần '${selectedAiEngine}'.`);
             }
