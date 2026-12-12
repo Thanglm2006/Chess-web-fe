@@ -14,11 +14,6 @@ export const AiGameService = {
         return response.data;
     },
 
-    validateEngine: async (engine, aiModel = null) => {
-        const response = await api.post('/api/ai/validate', { engine, aiModel });
-        return response.data;
-    },
-
     /**
      * Start a new game against Chess AI.
      * @param {string} aiModel - The identifier of the chosen model key (e.g. 'best_model').

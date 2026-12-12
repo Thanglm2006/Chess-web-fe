@@ -322,8 +322,8 @@ export default function MainMenu() {
         const white = { engine: botWhiteEngine, model: botWhiteEngine === 'expert' ? null : botWhiteModel, difficulty: aiDifficulty };
         const black = { engine: botBlackEngine, model: botBlackEngine === 'expert' ? null : botBlackModel, difficulty: aiDifficulty };
         try {
-            await AiGameService.validateEngine(white.engine, white.model);
-            await AiGameService.validateEngine(black.engine, black.model);
+            await api.post('/api/ai/validate', { engine: white.engine, aiModel: white.model });
+            await api.post('/api/ai/validate', { engine: black.engine, aiModel: black.model });
             setIsAiLobbyOpen(false);
             navigate('/play-ai', { state: { botBattle: { white, black } } });
         } catch (e) {
