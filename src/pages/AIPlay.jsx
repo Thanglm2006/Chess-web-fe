@@ -261,7 +261,7 @@ function AIPlay() {
       }
     };
 
-    const playerColor = modeRef.current === 'human-white' ? 'white' : 'black';
+    const playerColor = botBattle ? 'white' : (modeRef.current === 'human-white' ? 'white' : 'black');
     const config = {
       draggable: true,
       position: gameRef.current.fen() || 'start',
@@ -499,12 +499,12 @@ function AIPlay() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div className="avatar-small" style={{ width: '32px', height: '32px', fontSize: '0.9rem' }}><span className="icon">🤖</span></div>
               <span style={{ fontWeight: 'bold', fontSize: '1rem', color: 'var(--accent-blue)' }}>
-                {botBattle ? `Trắng • ${botBattle.white.engine.toUpperCase()}` : `Máy AI • ${selectedEngine.toUpperCase()}`}
+                {botBattle ? `Đen • ${botBattle.black.engine.toUpperCase()}` : `Máy AI • ${selectedEngine.toUpperCase()}`}
               </span>
             </div>
             <div style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', padding: '5px 12px', borderRadius: '6px', fontSize: '0.85rem', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
               {botBattle
-                ? (botBattle.white.model || 'Hệ luật chuyên gia')
+                ? (botBattle.black.model || 'Hệ luật chuyên gia')
                 : selectedEngine === 'expert'
                   ? 'Hệ luật chuyên gia'
                   : (selectedModel === 'best_model' ? 'Mô hình tốt nhất' : selectedModel)}
@@ -518,11 +518,11 @@ function AIPlay() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div className="avatar-small" style={{ width: '32px', height: '32px', fontSize: '0.9rem' }}><span className="icon">👤</span></div>
               <span style={{ fontWeight: 'bold', fontSize: '1rem', color: 'var(--text-primary)', textTransform: 'capitalize' }}>
-                {botBattle ? `Đen • ${botBattle.black.engine.toUpperCase()}` : <>{username} <span className="flag">🇻🇳</span></>}
+                {botBattle ? `Trắng • ${botBattle.white.engine.toUpperCase()}` : <>{username} <span className="flag">🇻🇳</span></>}
               </span>
             </div>
             <div style={{ background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', padding: '5px 12px', borderRadius: '6px', fontSize: '0.85rem', color: '#4ade80', fontWeight: 'bold' }}>
-              {botBattle ? (botBattle.black.model || 'Hệ luật chuyên gia') : 'Bạn'}
+              {botBattle ? (botBattle.white.model || 'Hệ luật chuyên gia') : 'Bạn'}
             </div>
           </div>
         </div>
