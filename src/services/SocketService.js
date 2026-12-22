@@ -9,6 +9,7 @@ export class SocketService {
         this.reconnectTimeout = null;
         this.reconnectDelay = 1000;
         this.intentionalDisconnect = false;
+        this.connecting = false;
     }
 
     addListener(handler) {
@@ -27,16 +28,25 @@ export class SocketService {
              this.socket.readyState === WebSocket.CONNECTING)) {
             return;
         }
+        if (this.connecting) return;
+        this.connecting = true;
 
         if (this.reconnectTimeout) {
             clearTimeout(this.reconnectTimeout);
             this.reconnectTimeout = null;
         }
 
-        const token = await AuthService.getValidToken();
+        let token;
+        try {
+            token = await AuthService.getValidToken();
+        } catch (error) {
+            this.connecting = false;
+            throw error;
+        }
 
         if (!token) {
             console.error("No valid token");
+            this.connecting = false;
             return;
         }
 
@@ -55,30 +65,33 @@ export class SocketService {
         }
 
         const wsUrl = `${wsProtocol}//${wsHost}/ws?token=${token}`;
-        this.socket = new WebSocket(wsUrl);
+        const socket = new WebSocket(wsUrl);
+        this.socket = socket;
+        this.connecting = false;
 
-        this.socket.onopen = () => {
+        socket.onopen = () => {
             console.log("WebSocket Connected!");
             this.reconnectDelay = 1000; // Reset backoff delay
 
-            while (this.messageQueue.length > 0) {
+            while (this.messageQueue.length > 0 && socket.readyState === WebSocket.OPEN) {
                 const msg = this.messageQueue.shift();
-                this.socket.send(msg);
+                socket.send(msg);
             }
 
             this.startHeartbeat();
         };
 
-        this.socket.onmessage = (event) => {
+        socket.onmessage = (event) => {
             this.listeners.forEach(handler => handler(event.data));
         };
 
-        this.socket.onerror = (error) => {
+        socket.onerror = (error) => {
             console.error("WebSocket Error:", error);
         };
 
-        this.socket.onclose = async (event) => {
+        socket.onclose = async (event) => {
             console.warn("Socket closed:", event.reason, "Code:", event.code);
+            if (this.socket !== socket) return;
             this.socket = null;
             this.stopHeartbeat();
 

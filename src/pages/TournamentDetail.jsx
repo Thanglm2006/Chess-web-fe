@@ -6,9 +6,7 @@ import { ReplayService } from '../services/ReplayService';
 import { AuthService } from '../services/AuthService';
 import '../index.css';
 
-// Mock Constants and Data Helpers for visual testing / server down fallbacks
-const MOCK_TOURNAMENT_ID = '9';
-
+// Mock data helpers for visual testing / server down fallbacks
 const getMockTournament = (id) => ({
     tournamentId: id,
     tournamentName: "Giải vô địch Grandmaster Arena - Mùa Hè 2026",
@@ -139,11 +137,6 @@ export default function TournamentDetail() {
         setLoading(true);
         setIsDemoMode(false);
         try {
-            // Force mock if tournamentId is '9' for visual demo
-            if (tournamentId === MOCK_TOURNAMENT_ID) {
-                throw new Error("Demo Mode Forced");
-            }
-
             const details = await TournamentService.getTournamentById(tournamentId);
             setTournament(details);
             
