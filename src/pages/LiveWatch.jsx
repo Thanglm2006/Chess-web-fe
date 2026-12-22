@@ -1,12 +1,17 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
-import { TournamentService } from '../services/TournamentService';
+import api from '../services/api';
 import { AuthService } from '../services/AuthService';
 import { socketClient } from '../services/SocketService';
 import '../index.css';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+const getLivePairing = async (tournamentId, pairingId) => {
+    const response = await api.get(`/api/tournaments/${tournamentId}/pairings/${pairingId}/live`);
+    return response.data;
+};
 
 const formatClock = (seconds) => {
     if (seconds === null || seconds === undefined || Number.isNaN(Number(seconds))) return null;
@@ -117,7 +122,7 @@ export default function LiveWatch() {
             }
 
             try {
-                const data = await TournamentService.getLivePairing(tournamentId, pairingId);
+                const data = await getLivePairing(tournamentId, pairingId);
                 if (!active) return;
                 applySnapshot(data);
             } catch (err) {
@@ -195,7 +200,7 @@ export default function LiveWatch() {
         if (!liveState || liveState.status === 'FINISHED') return;
         const interval = setInterval(async () => {
             try {
-                const data = await TournamentService.getLivePairing(tournamentId, pairingId);
+                const data = await getLivePairing(tournamentId, pairingId);
                 applySnapshot(data);
             } catch {
                 // Ignore transient polling errors
