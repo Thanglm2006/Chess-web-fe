@@ -15,6 +15,7 @@ import TournamentDetail from './pages/TournamentDetail';
 import AdminDashboard from './pages/AdminDashboard';
 import Replay from './pages/Replay';
 import ReplayPage from './pages/ReplayPage';
+import LiveWatch from './pages/LiveWatch';
 import { AuthService } from './services/AuthService';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { useEffect, useState } from "react";
@@ -149,6 +150,14 @@ function App() {
                             element={
                                 <PrivateRoute>
                                     <TournamentBreak />
+                                </PrivateRoute>
+                            }
+                        />
+                        <Route
+                            path="/tournaments/:tournamentId/watch/:pairingId"
+                            element={
+                                <PrivateRoute>
+                                    <LiveWatch />
                                 </PrivateRoute>
                             }
                         />

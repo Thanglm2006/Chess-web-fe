@@ -717,7 +717,7 @@ export default function TournamentDetail() {
                                                                                 <button
                                                                                     className="action-link-btn"
                                                                                     style={{ color: 'var(--accent-blue-hover)' }}
-                                                                                    onClick={() => alert("Chức năng theo dõi trực tiếp sẽ sớm được cập nhật!")}
+                                                                                    onClick={() => navigate(`/tournaments/${tournamentId}/watch/${p.pairingId}`)}
                                                                                 >
                                                                                     👁️ Xem Trực Tiếp
                                                                                 </button>

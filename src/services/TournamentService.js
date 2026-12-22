@@ -24,5 +24,9 @@ export const TournamentService = {
     getMyPairing: async (tournamentId) => {
         const response = await api.get(`/api/tournaments/${tournamentId}/my-pairing`);
         return response.data;
+    },
+    getLivePairing: async (tournamentId, pairingId) => {
+        const response = await api.get(`/api/tournaments/${tournamentId}/pairings/${pairingId}/live`);
+        return response.data;
     }
 };
