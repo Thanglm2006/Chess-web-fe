@@ -123,7 +123,9 @@ export default function LiveWatch() {
             } catch (err) {
                 if (!active) return;
                 console.error('Failed to load live pairing:', err);
-                setErrorMsg(err.response?.data?.message || 'Không thể tải trạng thái trực tiếp của trận đấu.');
+                const statusInfo = err.response?.status ? ` (HTTP ${err.response.status})` : '';
+                const detail = err.response?.data?.message || err.message || 'Không thể tải trạng thái trực tiếp của trận đấu.';
+                setErrorMsg(`${detail}${statusInfo}`);
             } finally {
                 if (active) setLoading(false);
             }

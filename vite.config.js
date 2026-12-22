@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true, // Cho phép các thiết bị khác trong cùng Wi-Fi truy cập
-    allowedHosts: ['chess-fe.caelestial.store'],
+    allowedHosts: ['chess-fe.caelestial.cv', 'chess-fe.caelestial.store'],
     hmr: {
       protocol: 'ws',
     },
@@ -17,11 +17,11 @@ export default defineConfig({
       '/api/move': 'http://localhost:5000',
       '/api/ai_move': 'http://localhost:5000',
       '/api': {
-        target: 'https://chess.caelestial.store',
+        target: 'https://chess.caelestial.cv',
         changeOrigin: true,
       },
       '/ws': {
-        target: 'ws://chess.caelestial.store',
+        target: 'wss://chess.caelestial.cv',
         ws: true,
       }
     }
